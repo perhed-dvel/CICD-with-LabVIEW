@@ -77,7 +77,8 @@ if ($True) {
             cmd /c "git show `"$BaseSha`:$relPath`" > `"$baseFile`""
             $safeName = ($relPath -replace '[\\/]', '_') + ".html"
             $reportPath = Join-Path $reportDir $safeName
-
+            
+            Write-Host "=== Compare $baseFile and $headFile ==="            
             LabVIEWCLI -OperationName CreateComparisonReport `
                 -vi1 "$baseFile" `
                 -vi2 "$headFile" `
