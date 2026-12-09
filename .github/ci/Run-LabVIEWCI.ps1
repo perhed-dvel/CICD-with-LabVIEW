@@ -10,7 +10,7 @@ $LVPath = "C:\Program Files\National Instruments\LabVIEW 2026\LabVIEW.exe"
 $LVIni = "C:\Program Files\National Instruments\LabVIEW 2026\LabVIEW.ini"
 $Workspace = "C:\workspace"
 
-# Ensure VI Server TCP/IP is enabled on port 3363 and startup dialogs are suppressed
+# 0a. Ensure VI Server TCP/IP is enabled on port 3363 and startup dialogs are suppressed
 $iniContent = if (Test-Path $LVIni) { Get-Content $LVIni -Raw } else { "[LabVIEW]`r`n" }
 $settings = @{
     "server.tcp.enabled" = "True"
@@ -30,6 +30,23 @@ foreach ($key in $settings.Keys) {
 }
 Set-Content -Path $LVIni -Value $iniContent -Encoding ASCII
 
+# 0b. Start LabVIEW manually in the background and check if it stays alive or exits immediately
+$proc = Start-Process -FilePath $LVPath -PassThru
+Start-Sleep -Seconds 15
+
+if ($proc.HasExited) {
+    Write-Error "LabVIEW.exe exited prematurely with code $($proc.ExitCode)! (Common cause: missing license or DLL in container)"
+    exit 1
+}
+
+# 0c. Check if LabVIEW actually opened port 3363
+$listening = Get-NetTCPConnection -LocalPort 3363 -State Listen -ErrorAction SilentlyContinue
+if (-not $listening) {
+    Write-Warning "LabVIEW.exe is running (PID $($proc.Id)), but port 3363 is NOT listening yet. Check LabVIEW.ini or license prompts."
+} else {
+    Write-Host "Port 3363 is listening! Proceeding with LabVIEWCLI..."
+}
+
 Set-Location $Workspace
 # Prevent Git "dubious ownership" errors on mounted Windows volumes
 git config --global --add safe.directory $Workspace
@@ -38,7 +55,9 @@ git config --global --add safe.directory $Workspace
 Write-Host "=== 1. Running Mass Compile ==="
 LabVIEWCLI -OperationName MassCompile `
     -DirectoryToCompile "$Workspace\Source" `
-    -LabVIEWPath $LVPath
+    -LabVIEWPath $LVPath `
+    -Timeout 60000 `
+    -Verbose
 
 # 2. VI COMPARE (PRs only)
 if ($EventName -eq "pull_request" -and $BaseSha) {
