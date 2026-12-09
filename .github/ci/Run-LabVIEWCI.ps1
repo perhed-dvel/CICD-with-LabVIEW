@@ -7,7 +7,28 @@ param(
 $ErrorActionPreference = "Stop"
 $LVVersion = "2026"
 $LVPath = "C:\Program Files\National Instruments\LabVIEW 2026\LabVIEW.exe"
+$LVIni = "C:\Program Files\National Instruments\LabVIEW 2026\LabVIEW.ini"
 $Workspace = "C:\workspace"
+
+# Ensure VI Server TCP/IP is enabled on port 3363 and startup dialogs are suppressed
+$iniContent = if (Test-Path $LVIni) { Get-Content $LVIni -Raw } else { "[LabVIEW]`r`n" }
+$settings = @{
+    "server.tcp.enabled" = "True"
+    "server.tcp.port"    = "3363"
+    "server.tcp.access"  = '"+127.0.0.1;+localhost"'
+    "ShowWelcomeDialog"  = "False"
+    "ShowGettingStarted" = "False"
+}
+
+foreach ($key in $settings.Keys) {
+    $val = $settings[$key]
+    if ($iniContent -match "(?m)^$([regex]::Escape($key))=") {
+        $iniContent = $iniContent -replace "(?m)^$([regex]::Escape($key))=.*", "$key=$val"
+    } else {
+        $iniContent += "`r`n$key=$val"
+    }
+}
+Set-Content -Path $LVIni -Value $iniContent -Encoding ASCII
 
 Set-Location $Workspace
 # Prevent Git "dubious ownership" errors on mounted Windows volumes
