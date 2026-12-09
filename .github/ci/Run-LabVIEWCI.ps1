@@ -63,32 +63,47 @@ LabVIEWCLI -OperationName MassCompile `
 #if ($EventName -eq "pull_request" -and $BaseSha) {
 if ($True) {
     Write-Host "=== 2. Generating VI Comparison Reports ==="
-    $changed = git diff --name-only --diff-filter=M $BaseSha HEAD -- "*.vi" "*.ctl"
+    
+    # Three-dot diff ($BaseSha...HEAD) finds ONLY files modified in this PR branch
+    #$changed = git diff --name-only --diff-filter=M "$BaseSha...HEAD" -- "*.vi" "*.ctl"
+    $changed = git diff --name-only --diff-filter=M "$BaseSha..HEAD" -- "*.vi" "*.ctl"
+    
     if ($changed) {
-        $baseDir = Join-Path $env:TEMP "lv-base-files"
+        $baseWorktree = Join-Path $env:TEMP "lv-base-worktree"
         $reportDir = "$Workspace\diff-report"
-        New-Item -ItemType Directory -Force -Path $baseDir, $reportDir | Out-Null
+        
+        if (Test-Path $baseWorktree) { Remove-Item -Recurse -Force $baseWorktree }
+        New-Item -ItemType Directory -Force -Path $reportDir | Out-Null
 
-        foreach ($relPath in $changed) {
-            $headFile = Join-Path $Workspace $relPath
-            $baseFile = Join-Path $baseDir $relPath
-            New-Item -ItemType Directory -Force -Path (Split-Path $baseFile) | Out-Null
+        # Check out the full base commit so base VIs resolve all subVIs and typedefs
+        git worktree add --detach "$baseWorktree" "$BaseSha"
 
-            cmd /c "git show `"$BaseSha`:$relPath`" > `"$baseFile`""
-            $safeName = ($relPath -replace '[\\/]', '_') + ".html"
-            $reportPath = Join-Path $reportDir $safeName
-            
-            Write-Host "=== Compare $baseFile and $headFile ==="            
-            LabVIEWCLI -OperationName CreateComparisonReport `
-                -vi1 "$baseFile" `
-                -vi2 "$headFile" `
-                -reportType "HTMLSingleFile" `
-                -reportPath "$reportPath" `
-                -LabVIEWPath $LVPath `
-                -Headless
+        try {
+            foreach ($relPath in $changed) {
+                $headFile = Join-Path $Workspace $relPath
+                $baseFile = Join-Path $baseWorktree $relPath
+
+                $safeName = ($relPath -replace '[\\/]', '_') + ".html"
+                $reportPath = Join-Path $reportDir $safeName
+
+                Write-Host "Comparing $relPath..."
+                LabVIEWCLI -OperationName CreateComparisonReport `
+                    -vi1 "$baseFile" `
+                    -vi2 "$headFile" `
+                    -reportType "HTMLSingleFile" `
+                    -reportPath "$reportPath" `
+                    -LabVIEWPath $LVPath
+            }
         }
+        finally {
+            # Clean up the temporary git worktree
+            git worktree remove --force "$baseWorktree"
+        }
+    } else {
+        Write-Host "No modified .vi or .ctl files found in this PR."
     }
 }
+
 
 # 3. VI ANALYZER (Changed files on PR; Full project on Release/Nightly)
 #if ($EventName -eq "pull_request" -and $BaseSha) {
