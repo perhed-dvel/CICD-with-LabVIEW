@@ -30,7 +30,7 @@ jobs:
         run: |
           docker run --rm `
             -v "${{ github.workspace }}:C:\workspace" `
-            your-registry/labview-2026-q3-64bit:latest `
+            prevas/labview-ci-2:2026q3-windows `
             pwsh -File C:\workspace\ci\Run-LabVIEWCI.ps1 `
               -EventName "${{ github.event_name }}" `
               -Ref "${{ github.ref }}" `
