@@ -55,9 +55,7 @@ git config --global --add safe.directory $Workspace
 Write-Host "=== 1. Running Mass Compile ==="
 LabVIEWCLI -OperationName MassCompile `
     -DirectoryToCompile "$Workspace\Source" `
-    -LabVIEWPath $LVPath `
-    -Timeout 60000 `
-    -Verbose
+    -LabVIEWPath $LVPath 
 
 # 2. VI COMPARE (PRs only)
 if ($EventName -eq "pull_request" -and $BaseSha) {
