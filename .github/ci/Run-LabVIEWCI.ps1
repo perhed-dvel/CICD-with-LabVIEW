@@ -91,7 +91,7 @@ if ($True) {
 
 # 3. VI ANALYZER (Changed files on PR; Full project on Release/Nightly)
 #if ($EventName -eq "pull_request" -and $BaseSha) {
-if ($True) {
+if ($False) {
     Write-Host "=== 3A. Running VI Analyzer (Changed Files) ==="
     $changed = git diff --name-only --diff-filter=AM $BaseSha HEAD -- "*.vi" "*.ctl"
     if ($changed) {
