@@ -61,8 +61,8 @@ Source/test-results/
 
 
 # Misc
-*_DEL
-*_OLD
-*_NEW
+*_DEL*
+*_OLD*
+*_NEW*
 *.UserState
 builds/
