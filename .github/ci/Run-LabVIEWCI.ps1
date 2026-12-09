@@ -52,7 +52,7 @@ if ($EventName -eq "pull_request" -and $BaseSha) {
     Write-Host "=== 3A. Running VI Analyzer (Changed Files) ==="
     $changed = git diff --name-only --diff-filter=AM $BaseSha HEAD -- "*.vi" "*.ctl"
     if ($changed) {
-        [xml]$cfg = Get-Content "$Workspace\ci\rules.viancfg"
+        [xml]$cfg = Get-Content "$Workspace\.github\ci\rules.viancfg"
         $itemsNode = $cfg.VIAnalyzerConfig.items
         $itemsNode.RemoveAll()
 
@@ -84,7 +84,7 @@ if ($EventName -eq "pull_request" -and $BaseSha) {
 elseif ($EventName -eq "schedule" -or $Ref -like "refs/heads/release/*" -or $Ref -like "refs/tags/v*") {
     Write-Host "=== 3B. Running VI Analyzer (Full Project) ==="
     LabVIEWCLI -OperationName RunVIAnalyzer `
-        -ConfigPath "$Workspace\ci\rules.viancfg" `
+        -ConfigPath "$Workspace\.github\ci\rules.viancfg" `
         -ReportPath "$Workspace\vian-full-report.html" `
         -ReportSaveType HTML `
         -LabVIEWPath $LVPath

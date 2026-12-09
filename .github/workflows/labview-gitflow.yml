@@ -31,7 +31,7 @@ jobs:
           docker run --rm `
             -v "${{ github.workspace }}:C:\workspace" `
             prevas/labview-ci-2:2026q3-windows `
-            powershell -ExecutionPolicy Bypass -File C:\workspace\ci\Run-LabVIEWCI.ps1 `
+            powershell -ExecutionPolicy Bypass -File C:\workspace\.github\ci\Run-LabVIEWCI.ps1 `
               -EventName "${{ github.event_name }}" `
               -Ref "${{ github.ref }}" `
               -BaseSha "${{ github.event.pull_request.base.sha }}"
