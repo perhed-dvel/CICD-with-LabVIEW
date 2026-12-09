@@ -31,6 +31,7 @@ foreach ($key in $settings.Keys) {
 Set-Content -Path $LVIni -Value $iniContent -Encoding ASCII
 
 # 0b. Start LabVIEW manually in the background and check if it stays alive or exits immediately
+Write-Host "=== 0. Startup LabVIEW ==="
 $proc = Start-Process -FilePath $LVPath -PassThru
 Start-Sleep -Seconds 15
 
@@ -58,7 +59,8 @@ LabVIEWCLI -OperationName MassCompile `
     -LabVIEWPath $LVPath 
 
 # 2. VI COMPARE (PRs only)
-if ($EventName -eq "pull_request" -and $BaseSha) {
+#if ($EventName -eq "pull_request" -and $BaseSha) {
+if ($EventName -eq "push" -and $BaseSha) {
     Write-Host "=== 2. Generating VI Comparison Reports ==="
     $changed = git diff --name-only --diff-filter=M $BaseSha HEAD -- "*.vi" "*.ctl"
     if ($changed) {
@@ -86,7 +88,8 @@ if ($EventName -eq "pull_request" -and $BaseSha) {
 }
 
 # 3. VI ANALYZER (Changed files on PR; Full project on Release/Nightly)
-if ($EventName -eq "pull_request" -and $BaseSha) {
+#if ($EventName -eq "pull_request" -and $BaseSha) {
+if ($EventName -eq "push" -and $BaseSha) {
     Write-Host "=== 3A. Running VI Analyzer (Changed Files) ==="
     $changed = git diff --name-only --diff-filter=AM $BaseSha HEAD -- "*.vi" "*.ctl"
     if ($changed) {

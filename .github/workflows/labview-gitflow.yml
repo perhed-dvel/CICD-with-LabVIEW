@@ -37,7 +37,7 @@ jobs:
               -BaseSha "${{ github.event.pull_request.base.sha }}"
 
       - name: Upload VI Comparison Reports
-        if: always() && github.event_name == 'pull_request'
+        if: always() #&& github.event_name == 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: vi-compare-reports
