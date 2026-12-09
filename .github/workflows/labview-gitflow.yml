@@ -34,7 +34,7 @@ jobs:
             powershell -ExecutionPolicy Bypass -File C:\workspace\.github\ci\Run-LabVIEWCI.ps1 `
               -EventName "${{ github.event_name }}" `
               -Ref "${{ github.ref }}" `
-              -BaseSha "${{ github.event.push.base.sha }}"
+              -BaseSha "${{ github.sha }}"
         #-BaseSha "${{ github.event.pull_request.base.sha }}"
 
       - name: Upload VI Comparison Reports
