@@ -1,0 +1,71 @@
+name: LabVIEW 2026 Q3 (64-bit) Gitflow CI
+
+on:
+  pull_request:
+    branches: [ develop, main ]
+  push:
+    #branches: [ develop, 'release/**' ]
+    branches: [ develop, main ]
+    tags: [ 'v*' ]
+  #schedule:
+  #  - cron: '0 2 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  labview-pipeline:
+    runs-on: [ self-hosted, windows ]
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run LabVIEW CI inside Windows Container
+        shell: pwsh
+        run: |
+          docker run --rm `
+            -v "${{ github.workspace }}:C:\workspace" `
+            your-registry/labview-2026-q3-64bit:latest `
+            pwsh -File C:\workspace\ci\Run-LabVIEWCI.ps1 `
+              -EventName "${{ github.event_name }}" `
+              -Ref "${{ github.ref }}" `
+              -BaseSha "${{ github.event.pull_request.base.sha }}"
+
+      - name: Upload VI Comparison Reports
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: vi-compare-reports
+          path: diff-report/
+          retention-days: 3
+          if-no-files-found: ignore
+
+      - name: Upload VI Analyzer Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vi-analyzer-report
+          path: vian-*-report.*
+          retention-days: 3
+          if-no-files-found: ignore
+
+      - name: Publish Caraya Test Results
+        if: always()
+        uses: dorny/test-reporter@v1
+        with:
+          name: Caraya Unit Tests
+          path: caraya-junit.xml
+          reporter: java-junit
+
+      - name: Upload Build Artifact
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-output-${{ github.ref_name }}
+          path: builds/
+          retention-days: 5

@@ -1,0 +1,106 @@
+param(
+    [Parameter(Mandatory=$true)][string]$EventName,
+    [Parameter(Mandatory=$true)][string]$Ref,
+    [string]$BaseSha = ""
+)
+
+$ErrorActionPreference = "Stop"
+$LVVersion = "2026"
+$LVPath = "C:\Program Files\National Instruments\LabVIEW 2026\LabVIEW.exe"
+$Workspace = "C:\workspace"
+
+Set-Location $Workspace
+# Prevent Git "dubious ownership" errors on mounted Windows volumes
+git config --global --add safe.directory $Workspace
+
+# 1. MASS COMPILE (All triggers)
+Write-Host "=== 1. Running Mass Compile ==="
+LabVIEWCLI -OperationName MassCompile `
+    -DirectoryToCompile "$Workspace\Source" `
+    -LabVIEWPath $LVPath
+
+# 2. VI COMPARE (PRs only)
+if ($EventName -eq "pull_request" -and $BaseSha) {
+    Write-Host "=== 2. Generating VI Comparison Reports ==="
+    $changed = git diff --name-only --diff-filter=M $BaseSha HEAD -- "*.vi" "*.ctl"
+    if ($changed) {
+        $baseDir = Join-Path $env:TEMP "lv-base-files"
+        $reportDir = "$Workspace\diff-report"
+        New-Item -ItemType Directory -Force -Path $baseDir, $reportDir | Out-Null
+
+        foreach ($relPath in $changed) {
+            $headFile = Join-Path $Workspace $relPath
+            $baseFile = Join-Path $baseDir $relPath
+            New-Item -ItemType Directory -Force -Path (Split-Path $baseFile) | Out-Null
+
+            cmd /c "git show `"$BaseSha`:$relPath`" > `"$baseFile`""
+            $safeName = ($relPath -replace '[\\/]', '_') + ".html"
+            $reportPath = Join-Path $reportDir $safeName
+
+            LabVIEWCLI -OperationName CreateComparisonReport `
+                -vi1 "$baseFile" `
+                -vi2 "$headFile" `
+                -reportType "HTMLSingleFile" `
+                -reportPath "$reportPath" `
+                -LabVIEWPath $LVPath
+        }
+    }
+}
+
+# 3. VI ANALYZER (Changed files on PR; Full project on Release/Nightly)
+if ($EventName -eq "pull_request" -and $BaseSha) {
+    Write-Host "=== 3A. Running VI Analyzer (Changed Files) ==="
+    $changed = git diff --name-only --diff-filter=AM $BaseSha HEAD -- "*.vi" "*.ctl"
+    if ($changed) {
+        [xml]$cfg = Get-Content "$Workspace\ci\rules.viancfg"
+        $itemsNode = $cfg.VIAnalyzerConfig.items
+        $itemsNode.RemoveAll()
+
+        foreach ($relPath in $changed) {
+            $fullPath = Join-Path $Workspace $relPath
+            $itemNode = $cfg.CreateElement("item")
+            $itemNode.InnerText = $fullPath
+            $itemsNode.AppendChild($itemNode) | Out-Null
+        }
+
+        $prCfgPath = Join-Path $env:TEMP "pr-rules.viancfg"
+        $rslReport = "$Workspace\vian-pr-report.rsl"
+        $cfg.Save($prCfgPath)
+
+        LabVIEWCLI -OperationName RunVIAnalyzer `
+            -ConfigPath "$prCfgPath" `
+            -ReportPath "$rslReport" `
+            -ReportSaveType RSL `
+            -LabVIEWPath $LVPath
+
+        $lines = Get-Content $rslReport
+        $highFailures = $lines | Where-Object { $_ -match "`tHigh`t" }
+        if ($highFailures) {
+            Write-Error "VI Analyzer found $($highFailures.Count) High-Priority failure(s)."
+            exit 1
+        }
+    }
+}
+elseif ($EventName -eq "schedule" -or $Ref -like "refs/heads/release/*" -or $Ref -like "refs/tags/v*") {
+    Write-Host "=== 3B. Running VI Analyzer (Full Project) ==="
+    LabVIEWCLI -OperationName RunVIAnalyzer `
+        -ConfigPath "$Workspace\ci\rules.viancfg" `
+        -ReportPath "$Workspace\vian-full-report.html" `
+        -ReportSaveType HTML `
+        -LabVIEWPath $LVPath
+}
+
+# 4. CARAYA UNIT TESTS (All triggers)
+Write-Host "=== 4. Running Caraya Unit Tests ==="
+$carayaEngine = "C:\Program Files\National Instruments\LabVIEW $LVVersion\vi.lib\addons\_JKI Toolkits\Caraya\CarayaCLIExecutionEngine.vi"
+g-cli --lv-ver $LVVersion --arch 64 "$carayaEngine" -- -s "$Workspace\Source\UnitTests" -x "$Workspace\caraya-junit.xml"
+
+# 5. BUILD EXE / PPL (Push to develop, release/*, or tags)
+if ($EventName -eq "push") {
+    Write-Host "=== 5. Building Application / Packed Library ==="
+    LabVIEWCLI -OperationName ExecuteBuildSpec `
+        -ProjectPath "$Workspace\Source\LV_Calculator.lvproj" `
+        -BuildSpecName "Functions" `
+        -TargetName "My Computer" `
+        -LabVIEWPath $LVPath
+}
