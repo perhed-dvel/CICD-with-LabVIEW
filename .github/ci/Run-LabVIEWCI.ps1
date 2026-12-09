@@ -66,7 +66,7 @@ if ($True) {
     
     # Three-dot diff ($BaseSha...HEAD) finds ONLY files modified in this PR branch
     #$changed = git diff --name-only --diff-filter=M "$BaseSha...HEAD" -- "*.vi" "*.ctl"
-    $changed = git diff --name-only --diff-filter=M "$BaseSha..HEAD" -- "*.vi" "*.ctl"
+    $changed = git diff --name-only --diff-filter=M "$BaseSha^..HEAD" -- "*.vi" "*.ctl"
     
     if ($changed) {
         $baseWorktree = Join-Path $env:TEMP "lv-base-worktree"
