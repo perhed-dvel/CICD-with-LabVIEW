@@ -60,7 +60,7 @@ LabVIEWCLI -OperationName MassCompile `
 
 # 2. VI COMPARE (PRs only)
 #if ($EventName -eq "pull_request" -and $BaseSha) {
-if ($EventName -eq "push" -and $BaseSha) {
+if ($True) {
     Write-Host "=== 2. Generating VI Comparison Reports ==="
     $changed = git diff --name-only --diff-filter=M $BaseSha HEAD -- "*.vi" "*.ctl"
     if ($changed) {
@@ -89,7 +89,7 @@ if ($EventName -eq "push" -and $BaseSha) {
 
 # 3. VI ANALYZER (Changed files on PR; Full project on Release/Nightly)
 #if ($EventName -eq "pull_request" -and $BaseSha) {
-if ($EventName -eq "push" -and $BaseSha) {
+if ($True) {
     Write-Host "=== 3A. Running VI Analyzer (Changed Files) ==="
     $changed = git diff --name-only --diff-filter=AM $BaseSha HEAD -- "*.vi" "*.ctl"
     if ($changed) {
