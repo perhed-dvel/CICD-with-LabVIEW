@@ -56,7 +56,8 @@ git config --global --add safe.directory $Workspace
 Write-Host "=== 1. Running Mass Compile ==="
 LabVIEWCLI -OperationName MassCompile `
     -DirectoryToCompile "$Workspace\Source" `
-    -LabVIEWPath $LVPath 
+    -LabVIEWPath $LVPath `
+    -Headless
 
 # 2. VI COMPARE (PRs only)
 #if ($EventName -eq "pull_request" -and $BaseSha) {
@@ -82,7 +83,8 @@ if ($True) {
                 -vi2 "$headFile" `
                 -reportType "HTMLSingleFile" `
                 -reportPath "$reportPath" `
-                -LabVIEWPath $LVPath
+                -LabVIEWPath $LVPath `
+                -Headless
         }
     }
 }
@@ -112,7 +114,8 @@ if ($True) {
             -ConfigPath "$prCfgPath" `
             -ReportPath "$rslReport" `
             -ReportSaveType RSL `
-            -LabVIEWPath $LVPath
+            -LabVIEWPath $LVPath `
+            -Headless
 
         $lines = Get-Content $rslReport
         $highFailures = $lines | Where-Object { $_ -match "`tHigh`t" }
@@ -126,9 +129,11 @@ elseif ($EventName -eq "schedule" -or $Ref -like "refs/heads/release/*" -or $Ref
     Write-Host "=== 3B. Running VI Analyzer (Full Project) ==="
     LabVIEWCLI -OperationName RunVIAnalyzer `
         -ConfigPath "$Workspace\.github\ci\rules.viancfg" `
+        #-ConfigPath "$Workspace\Source" `
         -ReportPath "$Workspace\vian-full-report.html" `
         -ReportSaveType HTML `
-        -LabVIEWPath $LVPath
+        -LabVIEWPath $LVPath `
+        -Headless
 }
 
 # 4. CARAYA UNIT TESTS (All triggers)
@@ -143,5 +148,6 @@ if ($EventName -eq "push") {
         -ProjectPath "$Workspace\Source\LV_Calculator.lvproj" `
         -BuildSpecName "Functions" `
         -TargetName "My Computer" `
-        -LabVIEWPath $LVPath
+        -LabVIEWPath $LVPath `
+        -Headless
 }

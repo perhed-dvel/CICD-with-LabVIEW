@@ -6,7 +6,7 @@
 <TargetIndex>0</TargetIndex>
 <ItemsToAnalyze>
 	<Item>
-		<Path>"..\\Source\\Main.vi"</Path>
+		<Path>"..\\..\\Source\\Main.vi"</Path>
 		<Removed>FALSE</Removed>
 	</Item>
 </ItemsToAnalyze>
